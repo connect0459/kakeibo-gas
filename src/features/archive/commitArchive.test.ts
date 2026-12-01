@@ -13,9 +13,13 @@ class FakeGrid {
   rows: Grid;
   failOnSetValues = false;
   failOnClearContent = false;
+  failOnSetNumberFormats = false;
+  resetsFormatsOnSetValues = false;
+  numberFormats: string[][];
 
   constructor(rows: Grid) {
     this.rows = rows.map((row) => [...row]);
+    this.numberFormats = rows.map(() => ["", "", "", "", "General"]);
   }
 
   sheet(): GoogleAppsScript.Spreadsheet.Sheet {
@@ -30,8 +34,27 @@ class FakeGrid {
           if (this.failOnSetValues) {
             throw new Error("quota exceeded");
           }
+          if (this.resetsFormatsOnSetValues) {
+            values.forEach((_, i) => {
+              this.numberFormats[row - 1 + i] = ["@", "@", "@", "@", "@"];
+            });
+          }
           values.forEach((value, i) => {
-            this.rows[row - 1 + i] = [...value];
+            const target = [...(this.rows[row - 1 + i] ?? [])];
+            target.splice(column - 1, value.length, ...value);
+            this.rows[row - 1 + i] = target;
+          });
+        },
+        getNumberFormats: () =>
+          this.numberFormats
+            .slice(row - 1, row - 1 + numRows)
+            .map((r) => r.slice(column - 1, column - 1 + numColumns)),
+        setNumberFormats: (formats: string[][]) => {
+          if (this.failOnSetNumberFormats) {
+            throw new Error("formats rejected");
+          }
+          formats.forEach((format, i) => {
+            this.numberFormats[row - 1 + i] = [...format];
           });
         },
         clearContent: () => {
@@ -39,7 +62,9 @@ class FakeGrid {
             throw new Error("clear failed");
           }
           for (let i = 0; i < numRows; i++) {
-            this.rows[row - 1 + i] = new Array(numColumns).fill("");
+            const target = [...(this.rows[row - 1 + i] ?? [])];
+            target.splice(column - 1, numColumns, ...new Array(numColumns).fill(""));
+            this.rows[row - 1 + i] = target;
           }
         },
       }),
@@ -51,10 +76,8 @@ const plan = {
   pastRowCount: 1,
   rowsToArchive: [past],
   keptRows: [{ index: 1, row: current }],
-  archivedIndexes: [0],
   carryForwardRows: [carry],
 };
-const values = [past, current];
 const formulas = [
   ["", "", "", "", ""],
   ["", "", "", "", "=E3*0.1"],
@@ -68,7 +91,6 @@ describe("commitArchive", () => {
     commitArchive({
       inputSheet: input.sheet(),
       archiveSheet: archive.sheet(),
-      values,
       formulas,
       plan,
     });
@@ -78,6 +100,72 @@ describe("commitArchive", () => {
       carry,
       ["2026-09-05", "Cash", "Food", "dinner", "=E3*0.1"],
     ]);
+  });
+
+  it("leaves the columns to the right of the transaction columns and the row count untouched", () => {
+    const input = new FakeGrid([
+      [...HEADER, "total"],
+      [...past, "=SUM(F$2:F2)"],
+      [...current, "=SUM(F$2:F3)"],
+    ]);
+    const archive = new FakeGrid([HEADER, BLANK, BLANK]);
+
+    commitArchive({
+      inputSheet: input.sheet(),
+      archiveSheet: archive.sheet(),
+      formulas,
+      plan,
+    });
+
+    expect(input.rows.map((row) => row.slice(5))).toEqual([
+      ["total"],
+      ["=SUM(F$2:F2)"],
+      ["=SUM(F$2:F3)"],
+    ]);
+  });
+
+  it("keeps the number format of the amount column when writing the values resets it", () => {
+    const past2 = ["2026-08-16", "Cash", "Food", "snack", -100];
+    const input = new FakeGrid([HEADER, past, past2, current]);
+    const archive = new FakeGrid([HEADER, BLANK, BLANK]);
+    input.numberFormats = [
+      ["", "", "", "", "A"],
+      ["", "", "", "", "B"],
+      ["", "", "", "", "C"],
+      ["", "", "", "", "D"],
+    ];
+    input.resetsFormatsOnSetValues = true;
+
+    commitArchive({
+      inputSheet: input.sheet(),
+      archiveSheet: archive.sheet(),
+      formulas: [[...BLANK], [...BLANK], [...BLANK]],
+      plan: { ...plan, keptRows: [{ index: 2, row: current }] },
+    });
+
+    expect(input.numberFormats.slice(1).map((format) => format[4])).toEqual(["B", "D", "D"]);
+  });
+
+  it("still archives when restoring the number formats fails", () => {
+    const input = new FakeGrid([HEADER, past, current]);
+    const archive = new FakeGrid([HEADER, BLANK, BLANK]);
+    input.failOnSetNumberFormats = true;
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    commitArchive({
+      inputSheet: input.sheet(),
+      archiveSheet: archive.sheet(),
+      formulas,
+      plan,
+    });
+
+    expect(archive.rows[1]).toEqual(past);
+    expect(input.rows.slice(1)).toEqual([
+      carry,
+      ["2026-09-05", "Cash", "Food", "dinner", "=E3*0.1"],
+    ]);
+    expect(log).toHaveBeenCalled();
+    log.mockRestore();
   });
 
   it("leaves both sheets as they were when writing the input fails", () => {
@@ -91,7 +179,6 @@ describe("commitArchive", () => {
       commitArchive({
         inputSheet: input.sheet(),
         archiveSheet: archive.sheet(),
-        values,
         formulas,
         plan,
       }),
@@ -112,7 +199,6 @@ describe("commitArchive", () => {
       commitArchive({
         inputSheet: input.sheet(),
         archiveSheet: archive.sheet(),
-        values,
         formulas,
         plan,
       }),

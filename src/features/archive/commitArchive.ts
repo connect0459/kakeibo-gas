@@ -1,5 +1,6 @@
 import { STATIC_CONFIG } from "../../config";
 import { layoutInputBlock } from "./layoutInputBlock";
+import { layoutNumberFormats } from "./layoutNumberFormats";
 import type { ArchivePlan } from "./planArchive";
 
 const COLUMN_COUNT = STATIC_CONFIG.TRANSACTION_COLUMN_COUNT;
@@ -18,26 +19,30 @@ const lastUsedRow = (sheet: GoogleAppsScript.Spreadsheet.Sheet): number => {
 export const commitArchive = (params: {
   inputSheet: GoogleAppsScript.Spreadsheet.Sheet;
   archiveSheet: GoogleAppsScript.Spreadsheet.Sheet;
-  values: readonly (readonly unknown[])[];
   formulas: readonly (readonly string[])[];
   plan: ArchivePlan;
 }): void => {
-  const { inputSheet, archiveSheet, values, formulas, plan } = params;
+  const { inputSheet, archiveSheet, formulas, plan } = params;
   const appended = plan.rowsToArchive.length;
   const insertRow = lastUsedRow(archiveSheet) + 1;
 
   const block = layoutInputBlock({
     keptRows: plan.keptRows,
-    archivedIndexes: plan.archivedIndexes,
     carryForwardRows: plan.carryForwardRows,
-    values,
     formulas,
   });
 
   archiveSheet.getRange(insertRow, 1, appended, COLUMN_COUNT).setValues(plan.rowsToArchive);
 
+  const inputRange = inputSheet.getRange(2, 1, block.length, COLUMN_COUNT);
+  const numberFormats = layoutNumberFormats({
+    keptRows: plan.keptRows,
+    carryForwardCount: plan.carryForwardRows.length,
+    formats: inputRange.getNumberFormats(),
+  });
+
   try {
-    inputSheet.getRange(2, 1, block.length, COLUMN_COUNT).setValues(block);
+    inputRange.setValues(block);
   } catch (error) {
     try {
       archiveSheet.getRange(insertRow, 1, appended, COLUMN_COUNT).clearContent();
@@ -45,5 +50,11 @@ export const commitArchive = (params: {
       console.error("Failed to remove the rows appended to the archive sheet:", rollbackError);
     }
     throw error;
+  }
+
+  try {
+    inputRange.setNumberFormats(numberFormats);
+  } catch (error) {
+    console.error("Failed to restore the number formats of the input sheet:", error);
   }
 };
