@@ -51,10 +51,8 @@ const plan = {
   pastRowCount: 1,
   rowsToArchive: [past],
   keptRows: [{ index: 1, row: current }],
-  archivedIndexes: [0],
   carryForwardRows: [carry],
 };
-const values = [past, current];
 const formulas = [
   ["", "", "", "", ""],
   ["", "", "", "", "=E3*0.1"],
@@ -68,7 +66,6 @@ describe("commitArchive", () => {
     commitArchive({
       inputSheet: input.sheet(),
       archiveSheet: archive.sheet(),
-      values,
       formulas,
       plan,
     });
@@ -91,7 +88,6 @@ describe("commitArchive", () => {
       commitArchive({
         inputSheet: input.sheet(),
         archiveSheet: archive.sheet(),
-        values,
         formulas,
         plan,
       }),
@@ -112,7 +108,6 @@ describe("commitArchive", () => {
       commitArchive({
         inputSheet: input.sheet(),
         archiveSheet: archive.sheet(),
-        values,
         formulas,
         plan,
       }),

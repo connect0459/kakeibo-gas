@@ -98,7 +98,7 @@ A single GAS script; each feature below is a directory under `src/features/`.
   3. Split rows into "before this month" (moved) and "this month or later" (kept); accumulate a balance per type from the moved rows.
   4. Zero the amounts on carryover rows being archived, so carryover is not counted as income or expense.
   5. Drop zero-amount records and append the rest to the archive sheet.
-  6. Lay out the input rows in place: kept rows stay at their positions, and every cell that holds a formula keeps it. One carryover row per type (the locale's carryover category, `収入-繰越金` in `ja`, dated the first of this month) takes over each position vacated by an archived row, and any left over go after the last row. The whole block is written in one call; if that call fails, the rows appended in step 5 are removed and the input sheet is unchanged.
+  6. Lay out the input rows from the top without deleting or inserting any row: one carryover row per type (the locale's carryover category, `収入-繰越金` in `ja`, dated the first of this month) comes first, followed by the kept rows in their original order, so no blank row separates them. Every position below the last record is cleared except for the formulas it already holds, and a kept row takes the formula of the position it lands on. Only columns A to E are written, so the spreadsheet functions from column F onward are untouched. The whole block is written in one call; if that call fails, the rows appended in step 5 are removed and the input sheet is unchanged.
 
 #### 3.2.2 Feature modules (`src/features/*`)
 

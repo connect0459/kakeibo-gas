@@ -6,46 +6,80 @@ const NO_FORMULAS = (count: number): string[][] =>
   Array.from({ length: count }, () => [...BLANK] as string[]);
 const withFormulaInE = (count: number, formula: string): string[][] =>
   Array.from({ length: count }, () => ["", "", "", "", formula]);
-
-const NO_VALUES = (count: number): unknown[][] => Array.from({ length: count }, () => [...BLANK]);
+const formulaPerRow = (count: number): string[][] =>
+  Array.from({ length: count }, (_, index) => ["", "", "", "", `=E${index + 2}*0.1`]);
 
 const kept = (index: number, row: unknown[]) => ({ index, row });
 
 describe("layoutInputBlock", () => {
-  it("leaves a kept row at the position it had in the input", () => {
-    const row = ["d", "Cash", "Food", "dinner", -1200];
+  it("places carryover rows first and then the kept rows in their original order", () => {
+    const carry = ["m", "Cash", "Carry", "carry", 10];
+    const first = ["d1", "Cash", "Food", "lunch", -800];
+    const second = ["d2", "Cash", "Food", "dinner", -1200];
 
     const block = layoutInputBlock({
-      keptRows: [kept(2, row)],
-      archivedIndexes: [],
+      keptRows: [kept(3, first), kept(4, second)],
+      carryForwardRows: [carry],
+      formulas: NO_FORMULAS(5),
+    });
+
+    expect(block.slice(0, 3)).toEqual([carry, first, second]);
+  });
+
+  it("leaves no blank row between the carryover rows and the kept rows", () => {
+    const carry = ["m", "Cash", "Carry", "carry", 10];
+    const current = ["d", "Cash", "Food", "dinner", -1200];
+
+    const block = layoutInputBlock({
+      keptRows: [kept(150, current)],
+      carryForwardRows: [carry],
+      formulas: NO_FORMULAS(151),
+    });
+
+    expect(block.findIndex((row) => row.every((cell) => cell === ""))).toBe(2);
+  });
+
+  it("closes the gap left by a blank row between kept rows", () => {
+    const first = ["d1", "Cash", "Food", "lunch", -800];
+    const second = ["d2", "Cash", "Food", "dinner", -1200];
+
+    const block = layoutInputBlock({
+      keptRows: [kept(0, first), kept(2, second)],
       carryForwardRows: [],
-      values: NO_VALUES(3),
       formulas: NO_FORMULAS(3),
     });
 
-    expect(block).toEqual([BLANK, BLANK, row]);
+    expect(block).toEqual([first, second, BLANK]);
   });
 
-  it("writes back a formula instead of its computed value on a kept row", () => {
-    const row = ["d", "Cash", "Food", "dinner", 500];
+  it("keeps the block as tall as the input so the vacated rows are still written", () => {
+    const current = ["d", "Cash", "Food", "dinner", -1200];
 
     const block = layoutInputBlock({
-      keptRows: [kept(0, row)],
-      archivedIndexes: [],
+      keptRows: [kept(4, current)],
       carryForwardRows: [],
-      values: NO_VALUES(1),
-      formulas: [["", "", "", "", "=E2*0.1"]],
+      formulas: NO_FORMULAS(5),
     });
 
-    expect(block[0]).toEqual(["d", "Cash", "Food", "dinner", "=E2*0.1"]);
+    expect(block).toHaveLength(5);
   });
 
-  it("keeps the formulas of rows that are blank and not archived", () => {
+  it("leaves the rows after the last record empty", () => {
+    const carry = ["m", "Cash", "Carry", "carry", 10];
+
     const block = layoutInputBlock({
       keptRows: [],
-      archivedIndexes: [],
+      carryForwardRows: [carry],
+      formulas: NO_FORMULAS(3),
+    });
+
+    expect(block).toEqual([carry, BLANK, BLANK]);
+  });
+
+  it("keeps the formulas of the rows vacated by archived records", () => {
+    const block = layoutInputBlock({
+      keptRows: [],
       carryForwardRows: [],
-      values: NO_VALUES(2),
       formulas: withFormulaInE(2, "=E2*0.1"),
     });
 
@@ -55,87 +89,53 @@ describe("layoutInputBlock", () => {
     ]);
   });
 
-  it("keeps the formulas of archived rows that no carryover row takes over", () => {
-    const block = layoutInputBlock({
-      keptRows: [],
-      archivedIndexes: [0],
-      carryForwardRows: [],
-      values: NO_VALUES(1),
-      formulas: withFormulaInE(1, "=E2*0.1"),
-    });
-
-    expect(block).toEqual([["", "", "", "", "=E2*0.1"]]);
-  });
-
-  it("places carryover rows in archived positions, earliest first, replacing their formulas", () => {
-    const current = ["d", "Cash", "Food", "dinner", -1200];
-    const carryA = ["m", "Cash", "Carry", "carry A", 10];
-    const carryB = ["m", "Bank", "Carry", "carry B", 20];
+  it("writes a kept row with the formula of the row it moves to, not the row it came from", () => {
+    const current = ["d", "Cash", "Food", "dinner", 500];
 
     const block = layoutInputBlock({
       keptRows: [kept(2, current)],
-      archivedIndexes: [0, 1],
-      carryForwardRows: [carryA, carryB],
-      values: NO_VALUES(3),
-      formulas: withFormulaInE(3, "=E2*0.1"),
+      carryForwardRows: [],
+      formulas: formulaPerRow(3),
     });
 
-    expect(block.slice(0, 2)).toEqual([carryA, carryB]);
+    expect(block[0]).toEqual(["d", "Cash", "Food", "dinner", "=E2*0.1"]);
   });
 
-  it("does not place carryover rows over a blank row that was not archived", () => {
+  it("keeps the value of a kept row where its new position holds no formula", () => {
+    const current = ["d", "Cash", "Food", "dinner", 500];
+
+    const block = layoutInputBlock({
+      keptRows: [kept(1, current)],
+      carryForwardRows: [],
+      formulas: NO_FORMULAS(2),
+    });
+
+    expect(block[0]).toEqual(current);
+  });
+
+  it("replaces the formulas of a position that a carryover row takes over", () => {
     const carry = ["m", "Cash", "Carry", "carry", 10];
 
     const block = layoutInputBlock({
       keptRows: [],
-      archivedIndexes: [],
       carryForwardRows: [carry],
-      values: NO_VALUES(2),
-      formulas: NO_FORMULAS(2),
+      formulas: withFormulaInE(2, "=E2*0.1"),
     });
 
-    expect(block).toEqual([BLANK, BLANK, carry]);
+    expect(block[0]).toEqual(carry);
   });
 
-  it("appends carryover rows after the block when archived positions run out", () => {
+  it("extends the block past the input when carryover and kept rows do not fit", () => {
     const current = ["d", "Cash", "Food", "dinner", -1200];
     const carryA = ["m", "Cash", "Carry", "carry A", 10];
     const carryB = ["m", "Bank", "Carry", "carry B", 20];
 
     const block = layoutInputBlock({
       keptRows: [kept(0, current)],
-      archivedIndexes: [1],
       carryForwardRows: [carryA, carryB],
-      values: NO_VALUES(2),
       formulas: NO_FORMULAS(2),
     });
 
-    expect(block).toEqual([current, carryA, carryB]);
-  });
-
-  it("keeps the values of a row that is neither kept nor archived", () => {
-    const stray = ["", "", "", "note", 0];
-
-    const block = layoutInputBlock({
-      keptRows: [],
-      archivedIndexes: [],
-      carryForwardRows: [],
-      values: [stray],
-      formulas: NO_FORMULAS(1),
-    });
-
-    expect(block).toEqual([stray]);
-  });
-
-  it("clears the values of an archived row", () => {
-    const block = layoutInputBlock({
-      keptRows: [],
-      archivedIndexes: [0],
-      carryForwardRows: [],
-      values: [["2026-08-15", "Cash", "Food", "lunch", -800]],
-      formulas: NO_FORMULAS(1),
-    });
-
-    expect(block).toEqual([BLANK]);
+    expect(block).toEqual([carryA, carryB, current]);
   });
 });

@@ -17,7 +17,6 @@ export type ArchivePlan = {
   pastRowCount: number;
   rowsToArchive: unknown[][];
   keptRows: KeptRow[];
-  archivedIndexes: number[];
   carryForwardRows: unknown[][];
 };
 
@@ -76,7 +75,6 @@ export const planArchive = (
   const thisMonthStartText = formatDateToString(thisMonthStart, timeZone);
   const balanceByType = new Map<string, number>();
   const rowsToMove: unknown[][] = [];
-  const archivedIndexes: number[] = [];
   const keptRows: KeptRow[] = [];
 
   for (const { index, row } of inheritDateAndType(inputRows)) {
@@ -95,8 +93,6 @@ export const planArchive = (
       keptRows.push({ index, row });
       continue;
     }
-
-    archivedIndexes.push(index);
 
     const amount = parseAmount(row[COLUMN.AMOUNT]);
     if (amount === null) {
@@ -128,7 +124,6 @@ export const planArchive = (
     pastRowCount: rowsToMove.length,
     rowsToArchive: filterZeroRecords(rowsToMove),
     keptRows,
-    archivedIndexes,
     carryForwardRows,
   };
 };
