@@ -31,7 +31,9 @@ class FakeGrid {
             throw new Error("quota exceeded");
           }
           values.forEach((value, i) => {
-            this.rows[row - 1 + i] = [...value];
+            const target = [...(this.rows[row - 1 + i] ?? [])];
+            target.splice(column - 1, value.length, ...value);
+            this.rows[row - 1 + i] = target;
           });
         },
         clearContent: () => {
@@ -39,7 +41,9 @@ class FakeGrid {
             throw new Error("clear failed");
           }
           for (let i = 0; i < numRows; i++) {
-            this.rows[row - 1 + i] = new Array(numColumns).fill("");
+            const target = [...(this.rows[row - 1 + i] ?? [])];
+            target.splice(column - 1, numColumns, ...new Array(numColumns).fill(""));
+            this.rows[row - 1 + i] = target;
           }
         },
       }),
@@ -74,6 +78,28 @@ describe("commitArchive", () => {
     expect(input.rows.slice(1)).toEqual([
       carry,
       ["2026-09-05", "Cash", "Food", "dinner", "=E3*0.1"],
+    ]);
+  });
+
+  it("leaves the columns to the right of the transaction columns and the row count untouched", () => {
+    const input = new FakeGrid([
+      [...HEADER, "total"],
+      [...past, "=SUM(F$2:F2)"],
+      [...current, "=SUM(F$2:F3)"],
+    ]);
+    const archive = new FakeGrid([HEADER, BLANK, BLANK]);
+
+    commitArchive({
+      inputSheet: input.sheet(),
+      archiveSheet: archive.sheet(),
+      formulas,
+      plan,
+    });
+
+    expect(input.rows.map((row) => row.slice(5))).toEqual([
+      ["total"],
+      ["=SUM(F$2:F2)"],
+      ["=SUM(F$2:F3)"],
     ]);
   });
 

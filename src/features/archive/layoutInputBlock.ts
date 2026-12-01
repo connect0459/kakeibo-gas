@@ -1,9 +1,21 @@
 import { STATIC_CONFIG } from "../../config";
 import type { KeptRow } from "./planArchive";
 
-const cellsOf = (values: readonly unknown[], formulas: readonly string[]): unknown[] =>
-  Array.from({ length: STATIC_CONFIG.TRANSACTION_COLUMN_COUNT }, (_, column) =>
-    formulas[column] ? formulas[column] : (values[column] ?? ""),
+const columns = Array.from(
+  { length: STATIC_CONFIG.TRANSACTION_COLUMN_COUNT },
+  (_, column) => column,
+);
+
+const formulasOnly = (formulas: readonly string[]): unknown[] =>
+  columns.map((column) => formulas[column] || "");
+
+const keptRowAt = (
+  { row }: KeptRow,
+  sourceFormulas: readonly string[],
+  targetFormulas: readonly string[],
+): unknown[] =>
+  columns.map((column) =>
+    sourceFormulas[column] && targetFormulas[column] ? targetFormulas[column] : (row[column] ?? ""),
   );
 
 export const layoutInputBlock = (params: {
@@ -12,15 +24,18 @@ export const layoutInputBlock = (params: {
   formulas: readonly (readonly string[])[];
 }): unknown[][] => {
   const { keptRows, carryForwardRows, formulas } = params;
-  const records = [...carryForwardRows, ...keptRows.map(({ row }) => row)];
-  const height = Math.max(formulas.length, records.length);
+  const height = Math.max(formulas.length, carryForwardRows.length + keptRows.length);
 
   return Array.from({ length: height }, (_, position) => {
-    const rowFormulas = formulas[position] ?? [];
-    const record = records[position];
-    if (!record) {
-      return cellsOf([], rowFormulas);
+    const targetFormulas = formulas[position] ?? [];
+    const carry = carryForwardRows[position];
+    if (carry) {
+      return [...carry];
     }
-    return position < carryForwardRows.length ? [...record] : cellsOf(record, rowFormulas);
+    const kept = keptRows[position - carryForwardRows.length];
+    if (!kept) {
+      return formulasOnly(targetFormulas);
+    }
+    return keptRowAt(kept, formulas[kept.index] ?? [], targetFormulas);
   });
 };

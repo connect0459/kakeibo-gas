@@ -113,6 +113,30 @@ describe("layoutInputBlock", () => {
     expect(block[0]).toEqual(current);
   });
 
+  it("keeps the constant of a kept row where its new position holds a formula", () => {
+    const current = ["d", "Cash", "Food", "dinner", 500];
+
+    const block = layoutInputBlock({
+      keptRows: [kept(1, current)],
+      carryForwardRows: [],
+      formulas: [["", "", "", "", "=E2*0.1"], [...BLANK]],
+    });
+
+    expect(block[0]).toEqual(current);
+  });
+
+  it("keeps the computed value of a kept row whose own formula has no counterpart at its new position", () => {
+    const current = ["d", "Cash", "Food", "dinner", 500];
+
+    const block = layoutInputBlock({
+      keptRows: [kept(1, current)],
+      carryForwardRows: [],
+      formulas: [[...BLANK], ["", "", "", "", "=E3*0.1"]],
+    });
+
+    expect(block[0]).toEqual(current);
+  });
+
   it("replaces the formulas of a position that a carryover row takes over", () => {
     const carry = ["m", "Cash", "Carry", "carry", 10];
 
