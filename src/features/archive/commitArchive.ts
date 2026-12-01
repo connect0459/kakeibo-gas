@@ -1,5 +1,6 @@
 import { STATIC_CONFIG } from "../../config";
 import { layoutInputBlock } from "./layoutInputBlock";
+import { layoutNumberFormats } from "./layoutNumberFormats";
 import type { ArchivePlan } from "./planArchive";
 
 const COLUMN_COUNT = STATIC_CONFIG.TRANSACTION_COLUMN_COUNT;
@@ -33,8 +34,15 @@ export const commitArchive = (params: {
 
   archiveSheet.getRange(insertRow, 1, appended, COLUMN_COUNT).setValues(plan.rowsToArchive);
 
+  const inputRange = inputSheet.getRange(2, 1, block.length, COLUMN_COUNT);
+  const numberFormats = layoutNumberFormats({
+    keptRows: plan.keptRows,
+    carryForwardCount: plan.carryForwardRows.length,
+    formats: inputRange.getNumberFormats(),
+  });
+
   try {
-    inputSheet.getRange(2, 1, block.length, COLUMN_COUNT).setValues(block);
+    inputRange.setValues(block);
   } catch (error) {
     try {
       archiveSheet.getRange(insertRow, 1, appended, COLUMN_COUNT).clearContent();
@@ -42,5 +50,11 @@ export const commitArchive = (params: {
       console.error("Failed to remove the rows appended to the archive sheet:", rollbackError);
     }
     throw error;
+  }
+
+  try {
+    inputRange.setNumberFormats(numberFormats);
+  } catch (error) {
+    console.error("Failed to restore the number formats of the input sheet:", error);
   }
 };
