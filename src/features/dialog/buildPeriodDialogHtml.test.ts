@@ -26,14 +26,35 @@ describe("buildPeriodDialogHtml", () => {
     expect(html).toContain(".setCustomPeriod(startDate, endDate)");
   });
 
-  it("closes the dialog right after requesting the period instead of waiting for the aggregation", () => {
+  it("closes the dialog only after the server confirms the period was applied", () => {
     const html = buildPeriodDialogHtml(en.dialog);
 
-    const requestAt = html.indexOf("setCustomPeriod(startDate, endDate)");
+    const successAt = html.indexOf("withSuccessHandler");
     const closeAt = html.indexOf("google.script.host.close()");
+    const requestAt = html.indexOf("setCustomPeriod(startDate, endDate)");
 
-    expect(requestAt).toBeGreaterThan(-1);
-    expect(closeAt).toBeGreaterThan(requestAt);
+    expect(successAt).toBeGreaterThan(-1);
+    expect(closeAt).toBeGreaterThan(successAt);
+    expect(closeAt).toBeLessThan(requestAt);
+    expect(html.match(/google\.script\.host\.close\(\)/g)).toHaveLength(1);
+  });
+
+  it("keeps the dialog open and shows the server error when the request fails", () => {
+    const html = buildPeriodDialogHtml(en.dialog);
+
+    const failureAt = html.indexOf("withFailureHandler");
+    const requestAt = html.indexOf("setCustomPeriod(startDate, endDate)");
+
+    expect(failureAt).toBeGreaterThan(-1);
+    expect(failureAt).toBeLessThan(requestAt);
+    expect(html).toContain("error.message");
+  });
+
+  it("prevents a second submission while the request is in flight", () => {
+    const html = buildPeriodDialogHtml(en.dialog);
+
+    expect(html).toContain("submitButton.disabled = true");
+    expect(html).toContain("submitButton.disabled = false");
   });
 
   describe("when the text contains characters that are special in HTML or script", () => {
