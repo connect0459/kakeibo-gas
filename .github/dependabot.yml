@@ -19,10 +19,9 @@ updates:
       - dependency-name: "typescript"
         update-types: ["version-update:semver-major"]
     groups:
-      development:
-        dependency-type: "development"
-      production:
-        dependency-type: "production"
+      deps:
+        patterns:
+          - "*"
     commit-message:
       prefix: "chore"
       include: "scope"
