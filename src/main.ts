@@ -417,6 +417,17 @@ const initializeInputSheet = (): void => {
   }
 };
 
+const notifyAggregationFailure = (error: unknown): void => {
+  try {
+    const ui = SpreadsheetApp.getUi();
+    const message = error instanceof Error ? error.message : String(error);
+    const { alerts } = getActiveLocale();
+    ui.alert(alerts.errorTitle, alerts.summaryFailed(message), ui.ButtonSet.OK);
+  } catch (uiError) {
+    console.error("Failed to show the error:", uiError);
+  }
+};
+
 /**
  * Generates statistics for the specified period - with enhanced error handling
  */
@@ -515,16 +526,7 @@ const generateStatisticsForPeriod = (
   } catch (error) {
     console.error("Failed to aggregate:", error);
 
-    // Show the error to the user
-    try {
-      const ui = SpreadsheetApp.getUi();
-      const message = error instanceof Error ? error.message : String(error);
-      const { alerts } = getActiveLocale();
-      ui.alert(alerts.errorTitle, alerts.summaryFailed(message), ui.ButtonSet.OK);
-    } catch (uiError) {
-      // When the UI is unavailable (e.g., background execution)
-      console.error("Failed to show the error:", uiError);
-    }
+    notifyAggregationFailure(error);
 
     return false;
   }
@@ -744,6 +746,7 @@ const runAggregation = (): void => {
     console.log("Aggregation completed");
   } catch (error) {
     console.error("Failed to aggregate:", error);
+    notifyAggregationFailure(error);
   }
 };
 
