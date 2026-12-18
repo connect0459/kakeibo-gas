@@ -277,6 +277,7 @@ const describeInput = (value: unknown): string =>
 const setCustomPeriod = (startDate: string, endDate: string): void => {
   const ui = SpreadsheetApp.getUi();
   const { alerts, titles } = getActiveLocale();
+  console.log("Received a custom period request");
   const period = parsePeriod(startDate, endDate);
 
   if (!period) {

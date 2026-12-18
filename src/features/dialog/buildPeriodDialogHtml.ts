@@ -29,7 +29,7 @@ export const buildPeriodDialogHtml = (dialog: Locale["dialog"]): string => `
     <input type="date" id="startDate" required>
     <label for="endDate">${escapeHtml(dialog.endDateLabel)}</label>
     <input type="date" id="endDate" required>
-    <input type="button" value="${escapeHtml(dialog.submit)}" onclick="setPeriod()">
+    <input type="button" id="submitButton" value="${escapeHtml(dialog.submit)}" onclick="setPeriod()">
 
     <script>
       function setPeriod() {
@@ -46,8 +46,18 @@ export const buildPeriodDialogHtml = (dialog: Locale["dialog"]): string => `
           return;
         }
 
-        google.script.run.setCustomPeriod(startDate, endDate);
-        google.script.host.close();
+        const submitButton = document.getElementById("submitButton");
+        submitButton.disabled = true;
+
+        google.script.run
+          .withSuccessHandler(function () {
+            google.script.host.close();
+          })
+          .withFailureHandler(function (error) {
+            submitButton.disabled = false;
+            alert(error && error.message ? error.message : String(error));
+          })
+          .setCustomPeriod(startDate, endDate);
       }
     </script>
   `;
