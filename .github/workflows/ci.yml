@@ -35,6 +35,7 @@ jobs:
               - 'src/**'
               - 'tests/**'
               - '.nvmrc'
+              - '.npmrc'
               - 'appsscript.json'
               - 'biome.json'
               - 'package-lock.json'
